@@ -141,13 +141,51 @@ def _ensure_rgba(path: Path) -> None:
         pos += 12 + length
     if not changed:
         return
-    stride = width * 3
-    pixels, out = zlib.decompress(bytes(idat)), bytearray()
-    for y in range(height):
-        row = pixels[y * (stride + 1) : (y + 1) * (stride + 1)]
-        out.append(row[0])
+    # rsvg emits RGB rows with adaptive filters (Sub/Up/Average/Paeth, rarely
+    # None). Each row must be reconstructed to raw pixel values *before* the
+    # alpha byte is inserted: widening the stride from 3 to 4 bytes while
+    # leaving a non-None filter in place makes a decoder recover every filtered
+    # row against the wrong per-pixel offset, which shows as scanline tearing.
+    # So unfilter here, then re-emit every row with filter type 0 (None).
+    bpp = 3
+    stride = width * bpp
+    pixels = zlib.decompress(bytes(idat))
+    out, pos = bytearray(), 0
+    prev: bytes | bytearray = bytes(stride)
+
+    def _paeth(a: int, b: int, c: int) -> int:
+        p = a + b - c
+        pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+        if pa <= pb and pa <= pc:
+            return a
+        return b if pb <= pc else c
+
+    for _ in range(height):
+        ftype = pixels[pos]
+        filt = pixels[pos + 1 : pos + 1 + stride]
+        pos += 1 + stride
+        cur = bytearray(stride)
+        for i in range(stride):
+            a = cur[i - bpp] if i >= bpp else 0
+            b = prev[i]
+            c = prev[i - bpp] if i >= bpp else 0
+            x = filt[i]
+            if ftype == 0:
+                cur[i] = x
+            elif ftype == 1:
+                cur[i] = (x + a) & 0xFF
+            elif ftype == 2:
+                cur[i] = (x + b) & 0xFF
+            elif ftype == 3:
+                cur[i] = (x + ((a + b) >> 1)) & 0xFF
+            elif ftype == 4:
+                cur[i] = (x + _paeth(a, b, c)) & 0xFF
+            else:
+                raise ValueError(f"{path}: unknown PNG filter type {ftype}")
+        out.append(0)  # filter None for the reconstructed RGBA row
         for x in range(width):
-            out += row[1 + x * 3 : 1 + x * 3 + 3] + b"\xff"
+            out += cur[x * bpp : x * bpp + bpp] + b"\xff"
+        prev = cur
     idat_new = zlib.compress(bytes(out), 9)
     # IEND was collected last; the replacement IDAT must precede it.
     if chunks[-1][0] != b"IEND":
