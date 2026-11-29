@@ -282,6 +282,31 @@ class TestBrandAssets:
             with Image.open(self.BRAND / name) as image:
                 assert image.mode == "RGBA", f"{name} is {image.mode}"
 
+    def test_icon_border_is_solid_opaque_red(self) -> None:
+        """Guard against PNG filter mishandling in the RGBA step.
+
+        The app icon is a full-bleed red square, so every edge pixel must be
+        opaque and red-dominant. A corrupt RGBA conversion (e.g. inserting alpha
+        without first reconstructing filtered rows) tears the image into
+        diagonal scanlines, which this catches where a size/mode check cannot.
+        """
+        from PIL import Image
+
+        for name in ("icon.png", "icon@2x.png", "dark_icon.png", "dark_icon@2x.png"):
+            with Image.open(self.BRAND / name) as image:
+                rgba = image.convert("RGBA")
+            w, h = rgba.size
+            edge = (
+                [(x, 0) for x in range(w)]
+                + [(x, h - 1) for x in range(w)]
+                + [(0, y) for y in range(h)]
+                + [(w - 1, y) for y in range(h)]
+            )
+            for x, y in edge:
+                r, g, b, a = rgba.getpixel((x, y))
+                assert a == 255, f"{name} edge pixel {(x, y)} is not opaque: alpha={a}"
+                assert r >= 150 and r > 2 * g and r > 2 * b, f"{name} edge pixel {(x, y)} is not red: {(r, g, b)}"
+
     def test_svg_sources_are_committed(self) -> None:
         """Artwork should be reviewable as text, not opaque binary history."""
         sources = {path.name for path in (self.BRAND / "src").glob("*.svg")}
