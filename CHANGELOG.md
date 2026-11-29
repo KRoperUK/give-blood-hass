@@ -3,6 +3,14 @@
 This file is maintained by [release-please](https://github.com/googleapis/release-please) from
 Conventional Commit messages. Do not edit it by hand.
 
+## [1.2.2](https://github.com/KRoperUK/give-blood-hass/compare/v1.2.1...v1.2.2) (2026-11-29)
+
+
+### Bug Fixes
+
+* **brand:** reconstruct PNG filters before RGBA conversion ([#43](https://github.com/KRoperUK/give-blood-hass/issues/43)) ([826d6fd](https://github.com/KRoperUK/give-blood-hass/commit/826d6fd3a02d58196772416c1e66a8903a10aa08)), closes [#42](https://github.com/KRoperUK/give-blood-hass/issues/42)
+* **diagnostics:** drop the reversible account fingerprint ([#38](https://github.com/KRoperUK/give-blood-hass/issues/38)) ([33d3354](https://github.com/KRoperUK/give-blood-hass/commit/33d33541e476c682ea62c0f8b22420167c75a2da))
+
 ## [1.2.1](https://github.com/KRoperUK/give-blood-hass/compare/v1.2.0...v1.2.1) (2026-11-25)
 
 
